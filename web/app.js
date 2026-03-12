@@ -14,6 +14,11 @@ const transitGridEl = document.getElementById("transit-grid");
 const transitMetaEl = document.getElementById("transit-meta");
 const placeInput = document.getElementById("place");
 const searchResults = document.getElementById("search-results");
+const rulingPlanetsEl = document.getElementById("ruling-planets");
+const planetTableBody = document.querySelector("#planet-table tbody");
+const houseTableBody = document.querySelector("#house-table tbody");
+const dashaListEl = document.getElementById("dasha-list");
+const uttamaTableBody = document.querySelector("#uttama-table tbody");
 
 let localPlaces = [];
 let lastPayload = null;
@@ -102,6 +107,221 @@ function fill(data) {
 
   renderChart(data, { gridEl: natalGridEl, idPrefix: "natal", centerTitle: "RASHI" });
   setupDerivedChartsUI();
+
+  // Show chart calculations section if container exists
+  const chartResults = document.getElementById("chart-results");
+  if (chartResults) {
+    chartResults.style.display = "block";
+    chartResults.scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // New KP and Dasha sections
+  fillRulingPlanets(data.ruling_planets);
+  fillPlanetAnalysis(data.planets);
+  fillHouseAnalysis(data.houses);
+  fillDasha(data.dashas);
+  fillUttamaPushkar(data.planets);
+
+  window.lastChartData = data; // Save the API response for the prompt generator
+
+  if (typeof aiPromptBtn !== 'undefined' && aiPromptBtn) {
+    aiPromptBtn.style.display = 'inline-block';
+  }
+}
+
+function fillRulingPlanets(rp) {
+  if (!rulingPlanetsEl || !rp) return;
+  rulingPlanetsEl.innerHTML = "";
+
+  const roles = [
+    { label: "Day Lord", planet: rp.day_lord },
+    { label: "Asc Sign Lord", planet: rp.ascendant?.sign_lord },
+    { label: "Asc Nak Lord", planet: rp.ascendant?.nak_lord },
+    { label: "Asc Sub Lord", planet: rp.ascendant?.sub_lord },
+    { label: "Moon Sign Lord", planet: rp.moon?.sign_lord },
+    { label: "Moon Nak Lord", planet: rp.moon?.nak_lord },
+    { label: "Moon Sub Lord", planet: rp.moon?.sub_lord },
+  ];
+
+  roles.forEach(r => {
+    const item = document.createElement("div");
+    item.className = "ruling-item";
+    item.innerHTML = `
+      <div class="ruling-role">${r.label}</div>
+      <div class="ruling-planet">${r.planet || "-"}</div>
+    `;
+    rulingPlanetsEl.appendChild(item);
+  });
+}
+
+function fillPlanetAnalysis(planets) {
+  if (!planetTableBody || !planets) return;
+  planetTableBody.innerHTML = "";
+
+  planets.forEach(p => {
+    const an = p.analysis || {};
+    const tr = document.createElement("tr");
+    const nameDisplay = p.combust ? `${p.name} <span class="retro" style="color:#ef4444">(C)</span>` : p.name;
+    tr.innerHTML = `
+      <td style="font-weight:700">${nameDisplay}</td>
+      <td>${p.sign}</td>
+      <td class="deg">${p.deg_in_sign.toFixed(2)}°</td>
+      <td>${an.sign_lord || "-"}</td>
+      <td>${an.nak_lord || "-"}</td>
+      <td>${an.sub_lord || "-"}</td>
+      <td>${an.sub_sub_lord || "-"}</td>
+    `;
+    planetTableBody.appendChild(tr);
+  });
+}
+
+function fillHouseAnalysis(houses) {
+  if (!houseTableBody || !houses) return;
+  houseTableBody.innerHTML = "";
+
+  houses.forEach(h => {
+    const an = h.analysis || {};
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td style="font-weight:700">House ${h.house}</td>
+      <td>${h.sign}</td>
+      <td class="deg">${h.deg_in_sign.toFixed(2)}°</td>
+      <td>${an.sign_lord || "-"}</td>
+      <td>${an.nak_lord || "-"}</td>
+      <td>${an.sub_lord || "-"}</td>
+      <td>${an.sub_sub_lord || "-"}</td>
+    `;
+    houseTableBody.appendChild(tr);
+  });
+}
+
+function fillDasha(dashas) {
+  if (!dashaListEl || !dashas) return;
+  dashaListEl.innerHTML = "";
+
+  const formatDate = (iso) => {
+    if (!iso) return "-";
+    const d = new Date(iso);
+    return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  };
+
+  dashas.forEach((md, i) => {
+    const mdItem = document.createElement("div");
+    mdItem.className = "dasha-item";
+    if (i === 0) mdItem.classList.add("open"); // Open first MD by default
+
+    const mdRow = document.createElement("div");
+    mdRow.className = "md-row";
+    mdRow.innerHTML = `
+      <div class="dasha-planet">${md.planet} Mahadasha</div>
+      <div class="dasha-dates">${formatDate(md.start)} - ${formatDate(md.end)}</div>
+    `;
+    mdRow.onclick = () => mdItem.classList.toggle("open");
+    mdItem.appendChild(mdRow);
+
+    const adContainer = document.createElement("div");
+    adContainer.className = "ad-container";
+
+    (md.antardashas || []).forEach(ad => {
+      const adItem = document.createElement("div");
+      adItem.className = "ad-item";
+
+      const adRow = document.createElement("div");
+      adRow.className = "ad-row";
+      adRow.innerHTML = `
+        <div class="dasha-planet">${ad.planet}</div>
+        <div class="dasha-dates">${formatDate(ad.start)} - ${formatDate(ad.end)}</div>
+      `;
+      adRow.onclick = (e) => {
+        e.stopPropagation();
+        adItem.classList.toggle("open");
+      };
+      adItem.appendChild(adRow);
+
+      const pdContainer = document.createElement("div");
+      pdContainer.className = "pd-container";
+
+      (ad.paryantardashas || []).forEach(pd => {
+        const pdRow = document.createElement("div");
+        pdRow.className = "pd-row";
+        pdRow.innerHTML = `
+          <div class="dasha-planet">${pd.planet}</div>
+          <div class="dasha-dates">${formatDate(pd.start)} - ${formatDate(pd.end)}</div>
+        `;
+        pdContainer.appendChild(pdRow);
+      });
+
+      adItem.appendChild(pdContainer);
+      adContainer.appendChild(adItem);
+    });
+
+    mdItem.appendChild(adContainer);
+    dashaListEl.appendChild(mdItem);
+  });
+}
+
+function fillUttamaPushkar(planets) {
+  if (!uttamaTableBody || !planets) return;
+  uttamaTableBody.innerHTML = "";
+
+  const SIGNS = {
+    Aries: "Movable", Cancer: "Movable", Libra: "Movable", Capricorn: "Movable",
+    Taurus: "Fixed", Leo: "Fixed", Scorpio: "Fixed", Aquarius: "Fixed",
+    Gemini: "Dual", Virgo: "Dual", Sagittarius: "Dual", Pisces: "Dual"
+  };
+  const P_NAVAMSAS = {
+    Aries: [7, 9], Taurus: [3, 5], Gemini: [6, 9], Cancer: [1, 3],
+    Leo: [2, 5], Virgo: [4, 7], Libra: [5, 7], Scorpio: [6, 8],
+    Sagittarius: [1, 4], Capricorn: [2, 6], Aquarius: [3, 9], Pisces: [4, 8]
+  };
+  const NAV_SIZE = 3 + 20 / 60;
+
+  planets.forEach(p => {
+    const deg = p.deg_in_sign;
+    const type = SIGNS[p.sign];
+    
+    // Vargottama
+    let isVarg = false;
+    if (type === "Movable") isVarg = deg >= 0 && deg < NAV_SIZE;
+    else if (type === "Fixed") isVarg = deg >= 13.3333333 && deg < 16.6666666;
+    else if (type === "Dual") isVarg = deg >= 26.6666666 && deg <= 30;
+
+    // Uttama Drekkana
+    let isUtt = (type === "Movable" && deg < 10) || (type === "Fixed" && deg >= 10 && deg < 20) || (type === "Dual" && deg >= 20);
+    const drekkana = deg < 10 ? "1st" : deg < 20 ? "2nd" : "3rd";
+
+    // Pushkara Navamsa
+    const nav = Math.floor(deg / NAV_SIZE) + 1;
+    const isPush = (P_NAVAMSAS[p.sign] || []).includes(nav);
+
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td style="font-weight:700">${p.name}</td>
+      <td>${p.sign}</td>
+      <td class="deg">${deg.toFixed(2)}°</td>
+      <td class="${isVarg ? 'positive' : 'negative'}">${isVarg ? '✅ Yes' : '❌ No'}</td>
+      <td class="${isUtt ? 'positive' : 'negative'}">${isUtt ? '✅ Yes (' + drekkana + ')' : '❌ No (' + drekkana + ')'}</td>
+      <td class="${isPush ? 'positive' : 'negative'}">${isPush ? '✅ Yes (' + nav + 'th)' : '❌ No (' + nav + 'th)'}</td>
+    `;
+    uttamaTableBody.appendChild(tr);
+  });
+}
+
+function setupTabs() {
+  const tabBtns = document.querySelectorAll(".tab-btn");
+  const tabPanes = document.querySelectorAll(".tab-pane");
+
+  tabBtns.forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+
+      tabBtns.forEach(b => b.classList.remove("active"));
+      tabPanes.forEach(p => p.classList.remove("active"));
+
+      btn.classList.add("active");
+      document.getElementById(target).classList.add("active");
+    });
+  });
 }
 
 function renderChart(data, { gridEl, idPrefix, centerTitle }) {
@@ -239,6 +459,13 @@ function renderChart(data, { gridEl, idPrefix, centerTitle }) {
     if (!list) return;
     const item = document.createElement("div");
     item.className = "planet-item";
+    
+    // Tooltip for Nakshatra/Pada
+    const an = p.analysis || {};
+    if (an.nakshatra) {
+      item.title = `${p.name} in ${an.nakshatra} Nakshatra, Pada ${an.pada || '?'}`;
+    }
+
     const left = document.createElement("span");
     left.textContent = shortPlanet(p.name);
     if (p.retrograde) {
@@ -246,6 +473,13 @@ function renderChart(data, { gridEl, idPrefix, centerTitle }) {
       r.className = "retro";
       r.textContent = "R";
       left.appendChild(r);
+    }
+    if (p.combust) {
+      const c = document.createElement("span");
+      c.className = "retro";
+      c.style.color = "#ef4444";
+      c.textContent = "c";
+      left.appendChild(c);
     }
     const right = document.createElement("span");
     right.className = "deg";
@@ -497,6 +731,7 @@ form.addEventListener("submit", async (e) => {
 });
 
 initDefaults();
+setupTabs();
 
 async function refreshHealth() {
   if (!healthEl) return;
@@ -605,3 +840,130 @@ window.addEventListener("click", (e) => {
   if (!searchResults) return;
   if (e.target !== placeInput) searchResults.style.display = "none";
 });
+
+/* ── AI Prompt Generator Logic ─────────────────── */
+const aiPromptBtn = document.getElementById('ai-prompt-btn');
+const promptModal = document.getElementById('prompt-modal');
+const promptClose = document.getElementById('prompt-close');
+const promptText = document.getElementById('prompt-text');
+const copyPromptBtn = document.getElementById('copy-prompt-btn');
+const copyStatus = document.getElementById('copy-status');
+
+function openPromptModal() {
+  if (!lastPayload || !planetTableBody.innerHTML) return;
+  
+  let promptStr = `Act as an expert Vedic Astrologer. Below are the precise details of a Kundli (South Indian chart format, Sidereal Lahiri Ayanamsa).\n\n`;
+  promptStr += `Birth Details:\n`;
+  promptStr += `Date: ${lastPayload.date}, Time: ${lastPayload.time}, Timezone: ${lastPayload.tz_offset}\n`;
+  promptStr += `Location Coordinates: ${lastPayload.lat}, ${lastPayload.lon}\n\n`;
+
+  promptStr += `Planetary Positions:\n`;
+  
+  const asc = window.lastChartData?.angles?.ascendant;
+  const ascAn = window.lastChartData?.ruling_planets?.ascendant;
+  if (asc && ascAn) {
+    // Format degree like 18°00' or simply 18.00° as the others
+    const ascDegDisplay = asc.deg_in_sign !== undefined ? asc.deg_in_sign.toFixed(2) + '°' : '';
+    promptStr += `- Ascendant (Lagna): ${asc.sign} ${ascDegDisplay}, ${ascAn.nakshatra} Pada ${ascAn.pada || '?'}, House 1, Bhava 1\n`;
+  }
+
+  const planets = Array.from(planetTableBody.querySelectorAll('tr')).map((tr, idx) => {
+    const tds = tr.querySelectorAll('td');
+    const nameStr = tds[0].textContent.replace('(C)', '').replace(/c$/i).trim();
+    const isCombust = tds[0].textContent.includes('(C)');
+    const sign = tds[1].textContent.trim();
+    const degree = tds[2].textContent.trim();
+    
+    // Find tooltip text if present
+    const tooltipText = document.querySelector(`.planet-item[title^="${nameStr}"]`)?.title || '';
+    let nakInfo = '';
+    if (tooltipText) {
+       const match = tooltipText.match(/in (.*?) Nakshatra, Pada (\d)/);
+       if (match) nakInfo = `, ${match[1]} Pada ${match[2]}`;
+    }
+
+    // Find Uttama/Pushkar info
+    let strengthInfo = '';
+    const utTr = Array.from(document.querySelectorAll('#uttama-table tbody tr')).find(r => r.querySelector('td').textContent.trim() === nameStr);
+    if(utTr) {
+       const utTds = utTr.querySelectorAll('td');
+       if(utTds[3].textContent.includes('✅')) strengthInfo += ', Vargottama';
+       if(utTds[4].textContent.includes('✅')) strengthInfo += `, Uttama Drekkana (${utTds[4].textContent.match(/\((.*?)\)/)?.[1] || ''})`;
+    if(utTds[5].textContent.includes('✅')) strengthInfo += `, Pushkar Navamsa (${utTds[5].textContent.match(/\((.*?)\)/)?.[1] || ''})`;
+    }
+
+    const pData = window.lastChartData?.planets?.[idx];
+    const ascSignIdx = window.lastChartData?.angles?.ascendant?.sign_index;
+    let houseStr = '';
+    if (pData) {
+       let rasiHouse = '';
+       if (ascSignIdx !== undefined && pData.sign_index !== undefined) {
+          rasiHouse = ((pData.sign_index - ascSignIdx + 12) % 12) + 1;
+       }
+       houseStr = `, placed in House ${rasiHouse}, placed in Bhava ${pData.house}`;
+    }
+
+    return `- ${nameStr}: ${sign} ${degree}${nakInfo}${houseStr}${isCombust ? ', Combust' : ''}${strengthInfo}`;
+  });
+  promptStr += planets.join('\n') + '\n\n';
+
+  promptStr += `Current Vimshottari Dasha:\n`;
+  const dashas = window.lastChartData?.dashas || [];
+  const now = new Date();
+  
+  let currentDashaPlanet = '';
+  // Find current Mahadasha
+  const currentMd = dashas.find(md => new Date(md.start) <= now && new Date(md.end) >= now);
+  
+  if (currentMd) {
+    currentDashaPlanet = currentMd.planet;
+    promptStr += `- Mahadasha: ${currentMd.planet} (ends ${new Date(currentMd.end).toLocaleDateString()})\n`;
+    
+    // Find next Mahadasha
+    const nextMdIdx = dashas.indexOf(currentMd) + 1;
+    if (nextMdIdx < dashas.length) {
+      promptStr += `- Next Mahadasha: ${dashas[nextMdIdx].planet}\n`;
+    }
+
+    // Find current Antardasha
+    const currentAd = (currentMd.antardashas || []).find(ad => new Date(ad.start) <= now && new Date(ad.end) >= now);
+    if (currentAd) {
+      promptStr += `- Antardasha (Bhukti): ${currentAd.planet} (ends ${new Date(currentAd.end).toLocaleDateString()})\n`;
+      
+      // Find current Pratyantardasha
+      const currentPd = (currentAd.paryantardashas || []).find(pd => new Date(pd.start) <= now && new Date(pd.end) >= now);
+      if (currentPd) {
+        promptStr += `- Pratyantardasha: ${currentPd.planet} (ends ${new Date(currentPd.end).toLocaleDateString()})\n`;
+      }
+    }
+  } else {
+    promptStr += `- Could not determine current Dasha.\n`;
+  }
+  promptStr += '\n';
+
+  promptStr += `Based on these planetary positions and strengths, please provide a comprehensive astrological reading. Specifically, analyze how the current Dasha and Antardasha are going to be, what to expect in the next Mahadasha, and provide insights on career, relationships, and wealth.`;
+
+  promptText.value = promptStr;
+  promptModal.style.display = 'flex';
+}
+
+function closePromptModal() {
+  promptModal.style.display = 'none';
+  copyStatus.classList.remove('visible');
+}
+
+if(aiPromptBtn) aiPromptBtn.addEventListener('click', openPromptModal);
+if(promptClose) promptClose.addEventListener('click', closePromptModal);
+window.addEventListener('click', (e) => {
+  if (e.target === promptModal) closePromptModal();
+});
+
+if(copyPromptBtn) {
+  copyPromptBtn.addEventListener('click', () => {
+    navigator.clipboard.writeText(promptText.value).then(() => {
+      copyStatus.textContent = 'Copied!';
+      copyStatus.classList.add('visible');
+      setTimeout(() => copyStatus.classList.remove('visible'), 2500);
+    });
+  });
+}

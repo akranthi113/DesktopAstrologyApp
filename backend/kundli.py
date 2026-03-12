@@ -11,6 +11,7 @@ try:
 except ModuleNotFoundError:  # pragma: no cover
     # Use the official Swiss Ephemeris DLL (Windows) when pyswisseph isn't available.
     from . import swe_ctypes as swe
+from . import astrology_data
 
 
 SIGN_NAMES = [
@@ -235,6 +236,7 @@ def compute_kundli(
                 "speed": round(speed, 9),
                 "retrograde": bool(speed < 0.0),
                 "house": _house_of(pos.norm, cusps),
+                "analysis": astrology_data.get_analysis(pos.norm)
             }
         )
 
@@ -257,8 +259,43 @@ def compute_kundli(
             "speed": ketu_speed,
             "retrograde": bool(rahu.get("retrograde", True)),
             "house": _house_of(ketu.norm, cusps),
+            "analysis": astrology_data.get_analysis(ketu.norm)
         }
     )
+
+    # Calculate Combustion
+    sun_lon = next(p["longitude"] for p in planets if p["name"] == "Sun")
+    # Combustion thresholds (modern/parasara approximate)
+    THRESHOLDS = {
+        "Moon": 12.0,
+        "Mars": 17.0,
+        "Mercury": 13.0, # 12 if retrograde, but we'll use 13 for simplicity or refine
+        "Jupiter": 11.0,
+        "Venus": 9.0,   # 8 if retrograde
+        "Saturn": 15.0
+    }
+    
+    for p in planets:
+        if p["name"] == "Sun":
+            p["combust"] = False
+            continue
+        
+        threshold = THRESHOLDS.get(p["name"])
+        if threshold is not None:
+            # Distance in zodiac (circular)
+            diff = abs(p["longitude"] - sun_lon)
+            if diff > 180:
+                diff = 360 - diff
+            
+            # Refine for Mercury/Venus retrograde if needed
+            if p["name"] == "Mercury" and p["retrograde"]:
+                threshold = 12.0
+            if p["name"] == "Venus" and p["retrograde"]:
+                threshold = 8.0
+                
+            p["combust"] = diff <= threshold
+        else:
+            p["combust"] = False
 
     houses: list[dict[str, Any]] = []
     for i, c in enumerate(cusps, start=1):
@@ -270,6 +307,7 @@ def compute_kundli(
                 "sign_index": p.sign_index,
                 "sign": p.sign_name,
                 "deg_in_sign": round(p.deg_in_sign, 6),
+                "analysis": astrology_data.get_analysis(p.norm)
             }
         )
 
@@ -305,4 +343,13 @@ def compute_kundli(
         },
         "planets": planets,
         "houses": houses,
+        "ruling_planets": {
+            "ascendant": astrology_data.get_analysis(asc),
+            "moon": astrology_data.get_analysis(next(p["longitude"] for p in planets if p["name"] == "Moon")),
+            "day_lord": astrology_data.get_day_lord(date)
+        },
+        "dashas": astrology_data.get_v_dasha(
+            next(p["longitude"] for p in planets if p["name"] == "Moon"),
+            local_dt
+        )
     }

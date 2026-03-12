@@ -19,6 +19,10 @@
     <header>
       <h1>Vedic Kundli</h1>
       <p class="subtitle">South Indian chart (sidereal Lahiri) with planets, houses, degrees</p>
+      <div style="margin-top: 10px; display:flex; gap:10px; flex-wrap:wrap;">
+        <a href="/calculators.html" class="nav-btn">Astrology Calculators</a>
+        <a href="/events.html" class="nav-btn" style="background:linear-gradient(135deg,#7b8dff,#c47aff);">🌌 Celestial Events</a>
+      </div>
     </header>
 
     <section class="top-form">
@@ -115,8 +119,106 @@
           </div>
         </div>
       </section>
+
+      <section class="analysis-area">
+        <div class="card ruling-planets-card">
+          <h3 class="card-title">Ruling Planets</h3>
+          <div id="ruling-planets" class="ruling-grid"></div>
+        </div>
+
+        <div class="tabs-container">
+          <div class="tabs-header">
+            <button class="tab-btn active" data-tab="planet-analysis">Planet Analysis</button>
+            <button class="tab-btn" data-tab="house-analysis">House Analysis</button>
+            <button class="tab-btn" data-tab="dasha">Vimshottari Dasha</button>
+            <button class="tab-btn" data-tab="uttama-pushkar">Uttama / Pushkar</button>
+          </div>
+          <div class="tabs-content">
+            <div id="planet-analysis" class="tab-pane active">
+              <div class="table-scroll">
+                <table id="planet-table">
+                  <thead>
+                    <tr>
+                      <th>Planet</th>
+                      <th>Sign</th>
+                      <th>Degree</th>
+                      <th>SL</th>
+                      <th>NL</th>
+                      <th>SB</th>
+                      <th>SS</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div id="house-analysis" class="tab-pane">
+              <div class="table-scroll">
+                <table id="house-table">
+                  <thead>
+                    <tr>
+                      <th>House</th>
+                      <th>Sign</th>
+                      <th>Degree</th>
+                      <th>SL</th>
+                      <th>NL</th>
+                      <th>SB</th>
+                      <th>SS</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+            <div id="dasha" class="tab-pane">
+              <div id="dasha-list" class="dasha-container"></div>
+            </div>
+            <div id="uttama-pushkar" class="tab-pane">
+              <div class="table-scroll">
+                <table id="uttama-table">
+                  <thead>
+                    <tr>
+                      <th>Planet</th>
+                      <th>Sign</th>
+                      <th>Degree</th>
+                      <th>Vargottama</th>
+                      <th>Uttama Drekkana</th>
+                      <th>Pushkar Navamsa</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Prompt Button -->
+        <div style="margin-top: 18px; text-align: right;">
+          <button id="ai-prompt-btn" class="btn-generate ai-prompt-btn-style" style="display:none;">
+            🤖 Generate AI Prompt
+          </button>
+        </div>
+      </section>
+    </main>
   </div>
+
+  <!-- AI Prompt Modal -->
+  <div id="prompt-modal" class="prompt-modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-label="AI Analysis Prompt">
+    <div class="prompt-modal">
+      <div class="prompt-modal-header">
+        <h3>🤖 AI Analysis Prompt</h3>
+        <button class="prompt-close" id="prompt-close" aria-label="Close">&times;</button>
+      </div>
+      <p class="prompt-hint">Copy and paste into any AI (ChatGPT, Gemini, Claude) for a detailed Vedic reading.</p>
+      <textarea id="prompt-text" readonly></textarea>
+      <div class="prompt-actions">
+        <button id="copy-prompt-btn" class="btn-generate">📋 Copy to Clipboard</button>
+        <span id="copy-status"></span>
+      </div>
+    </div>
   </div>
+
   <script type="module" src="/app.js"></script>
 </body>
 

@@ -15,6 +15,7 @@ from .kundli import compute_kundli
 REPO_ROOT = Path(__file__).resolve().parents[1]
 EPHE_PATH = REPO_ROOT / "ephe"
 WEB_DIR = REPO_ROOT / "web"
+CALC_DIR = REPO_ROOT / "FreeAstrologyCalc"
 
 
 class KundliRequest(BaseModel):
@@ -110,4 +111,15 @@ def api_kundli(payload: KundliRequest) -> dict:
         raise HTTPException(status_code=400, detail=str(e)) from e
 
 
+@app.get("/api/events/{year}")
+def api_events(year: int) -> dict:
+    from .events_calc import calculate_events_for_year
+    if not EPHE_PATH.exists():
+        raise HTTPException(status_code=500, detail=f"Ephemeris folder not found: {EPHE_PATH}")
+    try:
+        return calculate_events_for_year(year=year, ephe_path=str(EPHE_PATH))
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e)) from e
+
+app.mount("/calculators", StaticFiles(directory=str(CALC_DIR), html=True), name="calculators")
 app.mount("/", StaticFiles(directory=str(WEB_DIR), html=True), name="web")

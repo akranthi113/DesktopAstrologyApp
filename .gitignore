@@ -4,3 +4,6 @@ __pycache__/
 vendor/swe/*.zip
 vendor/swe/*.dll
 vendor/swe/sweph/
+build/
+dist/
+*.spec

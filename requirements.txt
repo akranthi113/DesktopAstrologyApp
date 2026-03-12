@@ -1,3 +1,5 @@
 fastapi==0.115.8
 uvicorn[standard]==0.34.0
-pyswisseph==2.10.3.2
+pywebview==5.1
+pyinstaller>=6.4.0
+
